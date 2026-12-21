@@ -193,43 +193,53 @@ macro_rules! quotient {
 
 quantity!(
     /// Length in millimetres.
-    Mm, "mm"
+    Mm,
+    "mm"
 );
 quantity!(
     /// Area in square millimetres (e.g. a bead cross-section).
-    Mm2, "mm²"
+    Mm2,
+    "mm²"
 );
 quantity!(
     /// Volume in cubic millimetres.
-    Mm3, "mm³"
+    Mm3,
+    "mm³"
 );
 quantity!(
     /// Time in seconds.
-    Seconds, "s"
+    Seconds,
+    "s"
 );
 quantity!(
     /// Speed in millimetres per second.
-    MmPerS, "mm/s"
+    MmPerS,
+    "mm/s"
 );
 quantity!(
     /// Acceleration in millimetres per second squared.
-    MmPerS2, "mm/s²"
+    MmPerS2,
+    "mm/s²"
 );
 quantity!(
     /// Volumetric flow rate in cubic millimetres per second.
-    Mm3PerS, "mm³/s"
+    Mm3PerS,
+    "mm³/s"
 );
 quantity!(
     /// Temperature in degrees Celsius.
-    Celsius, "°C"
+    Celsius,
+    "°C"
 );
 quantity!(
     /// Power in watts.
-    Watts, "W"
+    Watts,
+    "W"
 );
 quantity!(
     /// Frequency in hertz.
-    Hertz, "Hz"
+    Hertz,
+    "Hz"
 );
 
 // Geometry.

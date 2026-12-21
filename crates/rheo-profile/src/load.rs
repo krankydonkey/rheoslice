@@ -75,7 +75,7 @@ fn finish<T: Profile>(table: Table, path: &Path) -> Result<T, ProfileError> {
 fn parse(text: &str, path: &Path) -> Result<Table, ProfileError> {
     text.parse::<Table>().map_err(|source| ProfileError::Syntax {
         path: path.to_owned(),
-        source,
+        source: Box::new(source),
     })
 }
 

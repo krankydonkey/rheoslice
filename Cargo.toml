@@ -14,13 +14,8 @@ rheo-core = { path = "crates/rheo-core" }
 rheo-profile = { path = "crates/rheo-profile" }
 rheo-toolpath = { path = "crates/rheo-toolpath" }
 rheo-gcode = { path = "crates/rheo-gcode" }
-rheo-intent = { path = "crates/rheo-intent" }
 rheo-motion = { path = "crates/rheo-motion" }
 rheo-flow = { path = "crates/rheo-flow" }
-rheo-comp = { path = "crates/rheo-comp" }
-rheo-cal = { path = "crates/rheo-cal" }
-rheo-brick = { path = "crates/rheo-brick" }
-rheo-travel = { path = "crates/rheo-travel" }
 
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }

@@ -1,0 +1,5 @@
+# Pinned so local and CI rustfmt/clippy agree. Bump deliberately.
+[toolchain]
+channel = "1.100.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

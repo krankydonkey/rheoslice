@@ -46,9 +46,9 @@ pub enum ProfileError {
     Syntax {
         /// File involved.
         path: PathBuf,
-        /// Underlying error.
+        /// Underlying error (boxed: it is large, and `PathBuf` is bigger on Windows).
         #[source]
-        source: toml::de::Error,
+        source: Box<toml::de::Error>,
     },
     /// A field is missing or has the wrong type.
     #[error("{}: field `{field}`: {message}", path.display())]
