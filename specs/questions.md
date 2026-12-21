@@ -17,6 +17,20 @@ Answered questions keep their answer and date, and the specs they affect are upd
   **Answer (2026-12-21):** public open-source. Implications: docs, CI, cross-platform builds
   (Linux/macOS/Windows), contributor guide, a stable profile format, hardware-agnostic defaults.
 
+- **Q-STRAT-1** Own Rust slicer vs C++ vs OrcaSlicer fork/plugin/feature request?
+  **Answer (2026-12-21):** Rust core + CLI; first product is a G-code compensator for OrcaSlicer output
+  (CLI + Orca 2.5 plugin); own slicing pipeline is conditional on a gate. ADR-0004.
+- **Q-STRAT-2** Brick layers: contribute to Orca upstream, patch in an Orca fork, or implement in
+  our own pipeline? Decide after evaluating Orca PR #8181 / Stagger Perimeters.
+  **Answer (2026-12-21, revised):** implement inside the slicer, not as post-processing; start in an
+  OrcaSlicer fork (ADR-0005).
+  **Revised again (2026-12-22):** brick layers live in rheoslice as a slicer stage on the toolpath
+  model reconstructed from Orca G-code (not a text-level script). Fallback: Orca emits loop/island
+  tags. Upstreaming to Orca is optional and later. ADR-0006.
+- **Q-STRAT-3** Minimum supported OrcaSlicer version for the compensator/plugin (proposal: 2.5.0,
+  for the plugin API)?
+  **Answer (2026-12-21):** OrcaSlicer 2.5.0 minimum, for both the CLI and the plugin.
+
 ## Flow model
 
 - **Q-FLOW-1** Which curve/corner problems matter most: dynamic pressure lag,

@@ -1,8 +1,12 @@
 # Architecture: Draft
 
-How rheoslice is organised as a Rust workspace, and how data flows from a mesh to
-G-code. The requirements are in `01-requirements.md`. Choices that are expensive to
-reverse get ADRs. The candidates still open are listed in §9.
+How rheoslice is organised as a Rust workspace, and how data flows from **existing
+G-code** (first product, ADR-0004) or, conditionally, from a mesh, to compensated G-code.
+The requirements are in `01-requirements.md`. Choices that are expensive to reverse get
+ADRs. The candidates still open are listed in §11.
+
+Crates marked **(conditional)** are built only if the ADR-0004 gate says to build our
+own slicing pipeline.
 
 ## 1. Principles
 
@@ -30,21 +34,35 @@ reverse get ADRs. The candidates still open are listed in §9.
 
 ## 2. Workspace layout
 
+The project has two repositories:
+- `rheoslice`: this Rust workspace, AGPL-3.0.
+- `rheoslice-kalico`: the Kalico fork, GPL-3.0 (ADR-0003).
+
+An OrcaSlicer fork exists only if the loop-tag fallback needs one (ADR-0006).
+
+
 ```
 rheoslice/
 ├─ crates/
 │  ├─ rheo-core        units, ids, fixed-point geometry types, PolygonOps trait + backend
 │  ├─ rheo-profile     printer / filament / process / flow-profile schema, TOML, versioning, migrations
-│  ├─ rheo-mesh        STL/3MF import, repair, transforms, mesh → layer contours
-│  ├─ rheo-toolpath    toolpath IR (shared by every stage after planning)
-│  ├─ rheo-plan        layers, regions, walls (classic + Arachne), skins, infill, ordering, seams, travel
-│  ├─ rheo-brick       brick layers: loop assignment, height maps, Z/height per segment, splitting
+│  ├─ rheo-toolpath    toolpath IR (shared by every stage after planning or intent recovery)
+│  ├─ rheo-intent      G-code (Orca) → IR: roles, bead width/height, curvature, objects; geometry-locked
+│  ├─ rheo-brick       brick-layer stage on the IR: loop assignment, height maps, Z/height per segment,
+│  │                   splitting, raised-last ordering (ADR-0006)
+│  ├─ rheo-travel      travel planning: paths, retract/unretract, wipe, Z-hop, raised-bead clearance
+│  ├─ rheo-mesh        (conditional) STL/3MF import, repair, transforms, mesh → layer contours
+│  ├─ rheo-plan        (conditional) layers, regions, walls (classic + Arachne), skins, infill, ordering
 │  ├─ rheo-motion      FirmwareTarget trait; Kalico/Klipper planner + PA + input-shaper simulators
 │  ├─ rheo-flow        rheology, hotend lumped model, η(Q), bead model, PA-parameter fitting
 │  ├─ rheo-comp        closed-loop compensation (simulate → predict → adjust)
 │  ├─ rheo-gcode       G-code writer (dialects) + reader (for simulation / analysis of any G-code)
 │  ├─ rheo-cal         calibration test generators (T1–T5, η, brick slope) + parameter fitting
+│  ├─ rheo-ffi         C ABI over the core (for a possible OrcaSlicer C++ fork)
+│  ├─ rheo-py          Python bindings (PyO3), built as a wheel
 │  └─ rheoslice        CLI binary
+├─ integrations/
+│  └─ orca-plugin/     OrcaSlicer 2.5+ plugin: G-code post-processing step → rheo-py compensate
 ├─ conformance/        Kalico batch-mode harness, pinned Kalico commits, corpus of test G-code
 ├─ xtask/              dev tasks (fetch Kalico, regenerate golden vectors, release)
 ├─ profiles/           shipped default profiles (incl. reference printer)
@@ -54,16 +72,50 @@ rheoslice/
 **Dependency direction** (arrows point toward what a crate depends on; no cycles):
 
 ```
-rheoslice ─► rheo-comp ─► rheo-motion ─► rheo-toolpath ─► rheo-core
-    │            │   └──► rheo-flow ───────────┘
-    │            └──────► rheo-gcode ─► rheo-toolpath
-    ├─► rheo-plan ─► rheo-brick ─► rheo-toolpath
-    │       └──────► rheo-mesh ─► rheo-core
+rheoslice / rheo-py / rheo-ffi
+    ├─► rheo-comp ─► rheo-motion ─► rheo-toolpath ─► rheo-core
+    │       │   └──► rheo-flow ───────────┘
+    │       └──────► rheo-gcode ─► rheo-toolpath
+    ├─► rheo-intent ─► rheo-gcode, rheo-toolpath
+    ├─► rheo-brick ─► rheo-toolpath, rheo-core (polygon ops for height maps)
+    ├─► rheo-travel ─► rheo-toolpath, rheo-core
+    ├─► rheo-plan (cond.) ─► rheo-brick
+    │       └──────► rheo-mesh (cond.) ─► rheo-core
     ├─► rheo-cal ─► rheo-flow, rheo-motion, rheo-gcode
     └─► rheo-profile ─► rheo-core          (most crates read typed settings from rheo-profile)
 ```
 
 ## 3. Pipeline
+
+### 3.1 Compensator path (first product)
+
+```
+ Orca G-code (+ printer / filament / flow profiles)
+   │ rheo-gcode     parse; turn G2/G3 into segments like Kalico's [gcode_arcs]; track state (abs/rel E, firmware retraction)
+   │ rheo-intent    recover per-move intent from Orca's tags + E/mm: role, width, height, curvature,
+   │                object; strip slicer PA/accel commands we replace; mark paths geometry-locked;
+   │                recover wall loop index (Classic walls; Arachne later)
+   │ rheo-brick     (if enabled) brick stage on wall loops: Z, bead height, split, raised-last order
+   │ rheo-travel    (if the order changed) re-plan travel, retraction, wipe, Z-hop
+   ▼
+ ToolpathProgram (recovered intent, geometry locked)
+   │ rheo-comp      the same closed loop as §3.2 (adjusts F, ACCEL/SCV/MCR, PA params, E only)
+   ▼
+ rheo-gcode writer: original geometry and order, rewritten F/E, injected SET_* commands,
+                    header with assumptions hash + rheoslice provenance
+```
+
+Intent recovery details:
+- Target bead width comes from Orca's width tag when present, otherwise from
+  `E·A_filament / (L·h)` using the rounded-rectangle bead model Orca itself assumes, so
+  the inversion matches. Height comes from the height tag or the layer Z step.
+- Orca's adaptive-PA `SET_PRESSURE_ADVANCE` commands and per-feature `SET_VELOCITY_LIMIT` /
+  `M204` are taken as *intent hints* (where the user wanted limits), then replaced.
+- If stock Orca output turns out to be ambiguous for loop recovery, the fallback is upstream
+  Orca tags for loop index, island and region (GCODE-005).
+- Anything ambiguous is reported (COMP-003) rather than guessed silently.
+
+### 3.2 Native slicing path (conditional)
 
 ```
  Mesh(es) + Profiles
@@ -107,7 +159,7 @@ states are checked, and any chunk whose assumed start state was wrong is re-run.
 
 ## 4. The toolpath IR (`rheo-toolpath`)
 
-The contract between planning and everything after it. Planning describes *intent*
+The contract between planning (or intent recovery) and everything after it. Planning describes *intent*
 (where, what bead, what role, desired speed). It never contains E values: E is derived
 later from the bead spec plus the flow model.
 
@@ -127,7 +179,9 @@ pub struct ExtrusionPath {
     pub object: ObjectId,
     pub closed: bool,
     pub vertices: Vec<PathVertex>,  // ≥ 2
-    pub speed_target: MmPerS,       // ceiling from the process profile, before the model
+    pub speed_target: MmPerS,       // ceiling from the process profile (native) or the original F (recovered)
+    pub origin: PathOrigin,         // Native | Recovered { source_lines: Range<u32> }
+    pub geometry_locked: bool,      // true for Recovered: retime/re-extrude only, never reshape or reorder
 }
 
 pub struct PathVertex {
@@ -222,7 +276,8 @@ consume, so the two can't drift apart unnoticed.
 ## 8. CLI (`rheoslice`)
 
 ```
-rheoslice slice  model.3mf --printer P --filament F --process X [--flow FP] -o out.gcode [--report r.json]
+rheoslice compensate in.gcode -o out.gcode --printer P --filament F [--flow FP] [--report r.json]   # first product
+rheoslice slice  model.3mf      # conditional (ADR-0004) --printer P --filament F --process X [--flow FP] -o out.gcode [--report r.json]
 rheoslice sim    file.gcode --printer P [--flow FP]      # simulate any G-code (also Orca's) and report predicted bead error
 rheoslice cal gen <test> --printer P --filament F -o test.gcode
 rheoslice cal fit <test> measurements.toml -o flow.toml
@@ -230,9 +285,14 @@ rheoslice printer import --moonraker URL -o printer.toml
 rheoslice check  out.gcode --printer P                  # verify the assumptions hash
 ```
 
-`rheoslice sim` on G-code from other slicers is cheap to build (`rheo-gcode` reader +
-motion + flow), and it gives the **first measurable deliverable**: predicted corner and
-line-width error for an OrcaSlicer file, before our own slicing pipeline exists.
+`rheoslice sim` (predict only) and `rheoslice compensate` (predict + rewrite) both work on
+OrcaSlicer output. `sim` is the first measurable deliverable: predicted corner and
+line-width error for an Orca file, which also gives a baseline against Orca's adaptive PA.
+
+The **Orca plugin** (`integrations/orca-plugin`) is a thin Python layer. It reads profile
+paths from its settings and calls `rheo_py.compensate()` from the G-code post-processing
+step. Caveats: the plugin API is experimental, and reportedly doesn't load in Orca's
+headless CLI, so the CLI remains the scriptable path.
 
 ## 9. Testing strategy
 
@@ -252,9 +312,15 @@ CI: Linux/macOS/Windows build and unit tests (PROJ-001). Conformance runs on Lin
 
 | Crate | Requirements |
 |---|---|
-| rheo-mesh | CORE-001 |
-| rheo-plan | CORE-002, CORE-003, BRICK-005 (ordering) |
-| rheo-brick | BRICK-001…009 |
+| rheo-gcode (reader), rheo-intent | GCODE-003, GCODE-004, COMP-003 |
+| rheo-comp + CLI | COMP-001, COMP-002, COMP-005 |
+| rheo-py, orca-plugin | COMP-004, UI-002 |
+| rheo-ffi | UI-002 |
+| rheo-brick | BRICK-001…007, -009, -010 |
+| rheo-intent | BRICK-012 (loop recovery) |
+| rheo-travel | BRICK-011 |
+| rheo-mesh (cond.) | CORE-001 |
+| rheo-plan (cond.) | CORE-002, CORE-003, BRICK-005 (ordering) |
 | rheo-motion | MOTION-001, -002, -005, -006, FW-002 |
 | rheo-flow | FLOW-001, -003, -006, -007, -010, -011, FLOW-L-* |
 | rheo-comp | FLOW-002, -008, MOTION-004 |
@@ -265,31 +331,42 @@ CI: Linux/macOS/Windows build and unit tests (PROJ-001). Conformance runs on Lin
 
 ## 11. Open architecture decisions (each to become an ADR after a short spike)
 
-- **A1. Polygon backend.** Candidates: a pure-Rust Clipper2 port, `i_overlay`, or FFI to
+- **A0. Orca tag set and versions.** Verify in Orca source which reserved tags it emits
+  (feature type, width, height, layer change, …), and in which versions. Pin the supported
+  versions, from 2.5.0 (Q-STRAT-3). No spike needed, just a source read.
+- **A1. Polygon backend** (needed now by `rheo-brick` height maps, and by the conditional pipeline). Candidates: a pure-Rust Clipper2 port, `i_overlay`, or FFI to
   the C++ Clipper2. Criteria: robustness on Orca-style inputs, offset quality (round
   joins, arc tolerance), speed, and whether it can be built easily on Windows. Hidden
   behind `PolygonOps`, so it can be swapped later.
-- **A2. Arachne.** Port Orca's Arachne (C++, which in turn comes from CuraEngine) to Rust.
+- **A2. Arachne** (conditional). Port Orca's Arachne (C++, which in turn comes from CuraEngine) to Rust.
   It needs a Voronoi diagram of line segments; candidate: the `boostvoronoi` crate (a
   Rust port of Boost.Polygon's Voronoi). Biggest single porting job in v1.
-- **A3. 3MF reader.** An existing crate (e.g. `threemf`) vs. our own on `zip` + `quick-xml`.
+- **A3. 3MF reader** (conditional). An existing crate (e.g. `threemf`) vs. our own on `zip` + `quick-xml`.
   Mesh plus transforms only for v1 (project settings are parked, Q-PROF-1).
 - **A4. Firmware simulator fidelity knobs.** Whether to model step quantisation (microsteps)
   in the flow model, or only the continuous trajectory. Decide from conformance results.
 
-## 12. Suggested first milestones (to be detailed in `03-tasks.md`)
+## 12. Milestones (revised by ADR-0004; detailed in `03-tasks.md`)
 
-1. **M0 Skeleton:** workspace, CI on 3 OSes, `rheo-core` units/geometry, `rheo-profile` schema.
-2. **M1 Simulate anything:** `rheo-gcode` reader, Kalico planner simulator, conformance
-   harness green against Kalico `main` and BE2 on the reference config.
-3. **M2 Flow model v0:** forward model and `rheoslice sim` reporting predicted error on
-   OrcaSlicer G-code. Calibration generators for T1–T5 and η(Q), so the printer tests can start.
-4. **M3 Slicing core:** mesh → walls/infill/skins → IR → G-code (no compensation).
-5. **M4 Brick layers.**
-6. **M5 Compensation loop Phase A**, then Phase B.
-7. **M6 Arachne.**
+1. **M0 Skeleton:** workspace, CI on 3 OSes, `rheo-core` units, `rheo-profile` schema
+   (printer/filament/flow), `printer import --moonraker`.
+2. **M1 Simulate anything:** `rheo-gcode` reader (incl. arcs, firmware retraction), Kalico
+   planner simulator (corexy + `limited_corexy`, extruder junction, linear/nonlinear PA),
+   conformance harness green against Kalico `main` and BE2 on the reference config.
+3. **M2 Flow model v0 + calibration:** forward model, `rheoslice sim` on Orca G-code, and
+   calibration generators/fitting for T1–T5 and η(Q), so physical testing on the printer
+   can start.
+4. **M3 Compensator (first release):** `rheo-intent`, the closed loop Phase A, `rheoslice
+   compensate`, report, `rheo-py` wheel, Orca plugin. Then Phase B.
+5. **M4 Brick layers (ADR-0006):** study Orca PR #8181 / Stagger Perimeters and GeekDetour for
+   lessons; loop recovery (Classic); `rheo-brick` stage; `rheo-travel` re-planning; fixtures
+   for vertical/slope/partial-skin/variable-layer cases; strength and surface tests on the
+   reference printer. Needs M1 (reader) and the IR. Can run alongside M2–M3.
+6. **M4b (optional):** offer the algorithm to OrcaSlicer; GCODE-005 tags only if recovery needs them.
+7. **Gate (ADR-0004):** go/no-go on our own slicing pipeline, from M3/M4 evidence.
 8. **Firmware track (parallel from M2):** fork set-up, FW-A model, golden vectors.
+9. **Conditional:** M5 slicing core (mesh → walls/infill/skins → IR), M6 Arachne.
 
-Rationale: M1–M2 deliver a useful tool (`sim` + calibration) and start real-world data
-collection early. The flow model can then be checked against your printer while the
-slicing core is being built.
+Rationale: every milestone up to M3 is useful on its own with the slicer you already use,
+and starts real-world data collection early. The expensive commodity work only happens
+if evidence says it's needed.

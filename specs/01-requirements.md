@@ -53,6 +53,32 @@ EARS forms: *ubiquitous* ("The slicer shall…"), *event* ("When…, the slicer 
 - **GCODE-001** The slicer shall emit G-code for Kalico (reference) and Klipper, including
   runtime `SET_PRESSURE_ADVANCE` / `SET_VELOCITY_LIMIT` changes.
 - **GCODE-002** The slicer shall emit straight-line moves only (G0/G1). No G2/G3 arcs.
+- **GCODE-003** The G-code reader shall parse OrcaSlicer output (**2.5.0 and later**, pinned and tested per version),
+  including its reserved comment tags (feature type, width, height, layer change; exact tag
+  set to be verified in Orca source) and `EXCLUDE_OBJECT_*`. G2/G3 arcs are turned into
+  segments the same way Kalico's `[gcode_arcs]` does.
+- **GCODE-004** The reader shall recover intent per extrusion move (role, target bead width
+  and height, curvature, object) into the toolpath IR. Paths are marked geometry-locked.
+- **GCODE-005** (fallback, ADR-0006) If loop recovery from stock Orca output proves
+  unreliable, the project shall propose upstream Orca tags for wall loop index, island ID and
+  region type (minimal fork only if needed). The reader shall use them when present.
+
+## COMP (G-code compensator, first product, ADR-0004)
+
+- **COMP-001** `rheoslice compensate in.gcode -o out.gcode` shall rewrite F, acceleration
+  limits, PA parameters and E of an existing G-code file, using the same closed loop as
+  native slicing (MOTION-004), without changing path geometry or order (exception: the
+  brick stage may change Z, bead height and in-layer order of wall loops, and travels are
+  re-planned; BRICK-010/011).
+- **COMP-002** The compensator shall produce a report: predicted bead error before and
+  after, per feature type, and where limits (melt capacity, extruder) were hit.
+- **COMP-003** The compensator shall reject or warn about input it can't model faithfully
+  (missing tags, unknown firmware commands, relative/absolute E mix-ups, firmware retraction
+  without a known config, slicer PA commands it has to replace).
+- **COMP-004** The compensator shall be packaged as an OrcaSlicer 2.5+ plugin using the
+  G-code post-processing step (Python wheel wrapping the Rust core), as well as the CLI.
+- **COMP-005** `rheoslice sim` shall report predicted error for any G-code without rewriting
+  it (a baseline, e.g. Orca's adaptive PA vs. rheoslice).
 
 ## FW
 
@@ -74,7 +100,10 @@ EARS forms: *ubiquitous* ("The slicer shall…"), *event* ("When…, the slicer 
 
 ## UI
 
-- **UI-001** v1 shall be a Rust library crate plus a CLI that slices a mesh with profiles to G-code.
+- **UI-001** v1 shall be Rust library crates plus a CLI (`sim`, `compensate`, `cal`, `printer import`).
+  Mesh slicing (`slice`) depends on the ADR-0004 gate.
+- **UI-002** The core shall expose a C ABI and Python bindings so it can be embedded in
+  OrcaSlicer (plugin or fork).
 
 ## BRICK
 
@@ -87,6 +116,17 @@ EARS forms: *ubiquitous* ("The slicer shall…"), *event* ("When…, the slicer 
   top/bottom skins and changes in loop count are handled without special cases.
 - **BRICK-004** The flow model shall use each segment's actual bead cross-section, which may
   vary along a single loop.
+- **BRICK-010** Brick layers shall be implemented as a rheoslice stage on the toolpath IR
+  (ADR-0006), fed from reconstructed Orca G-code now and from our own pipeline if it is built.
+  It shall not operate on G-code text.
+- **BRICK-011** Where brick layers are enabled, the slicer shall re-plan travel moves
+  (path, retract/unretract, wipe, Z-hop) for the reordered layer, without crossing below
+  the top of any raised bead.
+- **BRICK-012** Loop recovery shall support Orca's Classic wall generator in v1, and Arachne
+  once variable-width loop recovery is reliable. If an input can't be recovered reliably,
+  the slicer shall refuse brick layers for it with a clear message rather than guess.
+- **BRICK-013** (optional, later) The validated algorithm may be offered to OrcaSlicer as a
+  C++ contribution.
 - **BRICK-009** Where height-map rules change a raised loop's target Z partway along it,
   the slicer shall split the loop into separate single-Z paths (ADR-0002).
 - **BRICK-005** Within a layer, the slicer shall print all extrusion at the base layer height
@@ -96,10 +136,10 @@ EARS forms: *ubiquitous* ("The slicer shall…"), *event* ("When…, the slicer 
   0.5h end and 1.5h restart. [Q-BRICK-6]
 - **BRICK-007** Where brick layers are enabled, raised loops shall start from layer 2 by
   default (configurable).
-- **BRICK-008** (v2) Infill sandwich: an extra internal wall loop on alternating layers, with
+- **BRICK-008** (v2, needs our own pipeline) Infill sandwich: an extra internal wall loop on alternating layers, with
   infill filling that strip on the layers in between.
 
-## CORE
+## CORE (conditional on the ADR-0004 gate)
 
 - **CORE-001** The slicer shall import STL and 3MF meshes (importing 3MF *project settings* is deferred, Q-PROF-1).
 - **CORE-002** The slicer shall generate perimeters, infill, top/bottom solid layers, skirt/brim.

@@ -27,12 +27,21 @@ mainstream slicer treats the technique as a first-class feature.
    first and last layers, seams, and interaction with infill and top/bottom surfaces.
 3. **A broad OrcaSlicer-class feature set**, phased in over time (scope: see `questions.md`).
 
+## Strategy (ADR-0004)
+
+The physics core ships first as a **G-code compensator** for OrcaSlicer output (CLI and
+Orca plugin), together with the calibration tools. Brick layers are a rheoslice slicer stage
+working on the toolpath model rebuilt from Orca's output (ADR-0006), applied in the same
+run as flow compensation. Our own mesh-to-toolpath pipeline is built only if the ADR-0004 gate shows
+that Orca integration blocks the goals.
+
 ## Goals
 
 - G1: Measurably better dimensional accuracy and line-width consistency at corners
   and on curves than OrcaSlicer with tuned pressure advance, at equal print time.
 - G2: Measurably stronger Z-direction strength of walls with brick layers enabled.
-- G3: Slicing performance comparable to OrcaSlicer on typical models.
+- G3: Compensating a typical print adds no more than a few seconds to slicing (exact PERF
+  target TBD); if our own pipeline is built, its slicing speed is comparable to OrcaSlicer's.
 - G4: Every flow-model parameter can be calibrated by the user from test prints.
 
 ## Non-goals (provisional)

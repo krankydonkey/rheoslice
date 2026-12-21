@@ -99,7 +99,42 @@ the layers in between, infill fills that strip instead, so walls and infill inte
 like fingers. v1 code must leave room for this: the wall/infill boundary may change
 from layer to layer.
 
+## Integration path (ADR-0004)
+
+Before building anything, evaluate the existing OrcaSlicer work against this spec:
+- Orca PR #8181 ("Brick Layers / Staggered Perimeter"), the JonasMerrell fork PR #7, and the
+  "Stagger Perimeters" option seen in nightly builds;
+- the GeekDetour BrickLayers post-processing script (GPL-3), as a reference.
+
+Check against BRICK-001…009: 1.5h/0.5h start and end, slopes, partial top skins, Arachne,
+print order, splitting.
+
+**Decided route (Q-STRAT-2, ADR-0006):** a slicer stage in rheoslice (`rheo-brick`) that
+works on the toolpath IR, not on G-code text. Today the IR is rebuilt from Orca G-code;
+later it may come from our own pipeline. The same stage serves both.
+
+1. **Loop recovery** (`rheo-intent`): Orca's outer/inner wall tags separate the walls, and
+   nesting (point-in-polygon on closed loops of the same island) gives each loop's index
+   from the outside. Classic wall generator first; Arachne later.
+2. **Brick stage** (`rheo-brick`): raised/normal assignment, height maps over layers
+   n−1/n/n+1 built from the actually printed beads, per-segment Z and bead height,
+   splitting (ADR-0002), slope fallback, raised-last ordering, seams at split points.
+3. **Travel re-planning** (`rheo-travel`): travel paths, retract/unretract, wipe and Z-hop are
+   regenerated for the new order. Travels must not drop below a raised bead's top while
+   passing over it.
+4. **Flow model**: sees the real bead cross-sections (BRICK-004) in the same run.
+5. **Validate** on the reference printer: strength, slope fixtures, surface finish.
+6. **Optional, later:** offer the algorithm to OrcaSlicer as a C++ port.
+
+**Fallback** if loop recovery is unreliable: Orca emits loop index, island ID and region
+type as comment tags (GCODE-005). Upstream PR first; minimal fork only if needed.
+
+**Accepted losses** (ADR-0006): no changes to Orca's wall geometry or count; the infill
+sandwich (BRICK-008) waits for our own pipeline; Orca's preview shows the unmodified print.
+
 ## IP
 
 Q-BRICK-3 (answered): the user's research suggests the technique is not fully
-patented. The project proceeds on that assumption.
+patented. The project proceeds on that assumption. FYI: a Bambu Lab forum thread cites
+European patent **EP4094924** in connection with brick layers. Worth a quick look before
+a public release that includes the feature.
