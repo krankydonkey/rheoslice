@@ -66,6 +66,15 @@ Answered questions keep their answer and date, and the specs they affect are upd
   Marlin/RRF hoped for later. See MOTION-firmware-split.md rev. 2 and research/kalico-notes.md.
 - **Q-GCODE-2** Arc output (G2/G3) or polylines only?
   **Answer (2026-12-21):** straight segments only (G1). No arc fitting.
+- **Q-GCODE-3** (from S-A0, 2026-12-22) Orca writes `SET_PRESSURE_ADVANCE ADVANCE=…` in the start
+  block, and many more with adaptive PA. Proposal: the compensator owns PA and strips or rewrites
+  every Orca PA command (new GCODE-006), and warns if adaptive PA was on. Agree?
+  **Open.**
+- **Q-GCODE-4** (from S-A0, 2026-12-22) Orca writes `SET_VELOCITY_LIMIT ACCEL=… SQUARE_CORNER_VELOCITY=…`
+  before every feature and travel (your presets: outer wall SCV 7, travel 12). Proposal: keep them
+  (they are your speed/accel tuning), model them exactly in the motion simulator, and drop only the
+  removed `ACCEL_TO_DECEL`. The alternative is for rheoslice to own per-feature accel/SCV. Which?
+  **Open.**
 
 - **Q-FW-1** Which Kalico build do you run: `main` or `bleeding-edge-v2`? Nonlinear PA, extruder/
   input-shaper sync and smooth shapers exist only on BE2. Which of these, and `limited_corexy`
