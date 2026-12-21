@@ -1,0 +1,18 @@
+[package]
+name = "rheoslice"
+description = "rheoslice command-line interface."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+rheo-core.workspace = true
+rheo-profile.workspace = true
+serde_json.workspace = true
+ureq.workspace = true
+
+[lints]
+workspace = true

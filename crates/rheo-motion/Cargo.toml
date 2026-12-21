@@ -1,0 +1,15 @@
+[package]
+name = "rheo-motion"
+description = "Firmware motion-planner simulators (Kalico/Klipper reference)."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rheo-core.workspace = true
+rheo-profile.workspace = true
+rheo-toolpath.workspace = true
+
+[lints]
+workspace = true

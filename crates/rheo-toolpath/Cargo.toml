@@ -1,0 +1,13 @@
+[package]
+name = "rheo-toolpath"
+description = "Toolpath intermediate representation shared by every stage after planning or intent recovery."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rheo-core.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,24 @@
+# Abstract parent: not a complete profile on its own.
+schema_version = 1
+kind = "printer"
+name = "Voron base"
+
+[firmware]
+target = "kalico"
+branch = "main"
+
+[kinematics]
+kind = "corexy"
+max_velocity = 300
+max_accel = 10000
+square_corner_velocity = 5
+
+[extruder]
+nozzle_diameter = 0.4
+filament_diameter = 1.75
+rotation_distance = 22.222
+gear_ratio = [[50, 10]]
+microsteps = 16
+
+[extruder.pressure_advance]
+advance = 0.04

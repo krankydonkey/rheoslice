@@ -1,0 +1,11 @@
+schema_version = 1
+kind = "printer"
+name = "Trident"
+inherits = "voron-base"
+
+[kinematics]
+max_accel = 20000
+
+[extruder]
+nozzle_diameter = 0.5
+gear_ratio = [[50, 8]]

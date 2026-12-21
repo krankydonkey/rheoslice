@@ -1,0 +1,17 @@
+[package]
+name = "rheo-cal"
+description = "Calibration test generators and parameter fitting."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rheo-core.workspace = true
+rheo-flow.workspace = true
+rheo-motion.workspace = true
+rheo-gcode.workspace = true
+rheo-profile.workspace = true
+
+[lints]
+workspace = true

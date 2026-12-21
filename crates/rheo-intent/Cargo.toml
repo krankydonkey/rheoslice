@@ -1,0 +1,15 @@
+[package]
+name = "rheo-intent"
+description = "Recovers toolpath intent (roles, bead width/height, curvature) from slicer G-code."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rheo-core.workspace = true
+rheo-gcode.workspace = true
+rheo-toolpath.workspace = true
+
+[lints]
+workspace = true

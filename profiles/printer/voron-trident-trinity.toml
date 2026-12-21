@@ -1,0 +1,53 @@
+# Reference printer (specs/hardware.md): Voron Trident, Monolith AWD gantry,
+# Trinity toolhead, Sherpa Mini extruder, Chube Compact hotend, 0.5 mm tungsten-carbide nozzle.
+#
+# Values marked TODO(Hn) are placeholders until the hardware task Hn in specs/03-tasks.md is
+# done; then re-import with `rheoslice printer import --moonraker …` and update this file.
+schema_version = 1
+kind = "printer"
+name = "Voron Trident (Trinity, Chube Compact, 0.5 TC)"
+
+[firmware]
+target = "kalico"
+branch = "main"          # TODO(H5): bleeding-edge-v2
+commit = "d13618c6"
+
+[kinematics]
+kind = "limited_corexy"  # TODO(H2): set max_x_accel / max_y_accel (firmware defaults them to max_accel)
+max_velocity = 450
+max_accel = 26000
+minimum_cruise_ratio = 0.5
+square_corner_velocity = 20
+max_z_velocity = 15
+max_z_accel = 350
+
+[extruder]
+nozzle_diameter = 0.5
+filament_diameter = 1.75
+rotation_distance = 22.222   # TODO(H4): recalibrate at <= 1 mm^3/s
+gear_ratio = [[50, 8]]
+full_steps_per_rotation = 200
+microsteps = 16
+instantaneous_corner_velocity = 10
+max_extrude_cross_section = 2.0
+
+[extruder.pressure_advance]
+model = "linear"
+advance = 0.05
+smooth_time = 0.02
+
+# TODO(H3): re-run input shaper calibration with the Trinity toolhead; these are the
+# values measured with the previous toolhead.
+[input_shaper.x]
+type = "mzv"
+freq = 149.8
+damping_ratio = 0.098
+
+[input_shaper.y]
+type = "mzv"
+freq = 95.8
+damping_ratio = 0.066
+
+[heater]
+control = "mpc"
+power = 80                   # TODO(H1): re-run MPC_CALIBRATE with the 80 W cartridge

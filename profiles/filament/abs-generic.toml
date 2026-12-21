@@ -1,0 +1,15 @@
+# Generic ABS. Density and heat capacity match the reference printer's MPC config;
+# replace with measured or datasheet values for a specific filament.
+schema_version = 1
+kind = "filament"
+name = "Generic ABS"
+material = "ABS"
+diameter = 1.75
+density = 1.07        # g/cm^3
+heat_capacity = 2.1   # J/(g K)
+
+[temperature]
+nozzle = 255
+nozzle_range = [240, 270]
+bed = 100
+chamber = 50

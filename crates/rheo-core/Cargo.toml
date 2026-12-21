@@ -1,0 +1,16 @@
+[package]
+name = "rheo-core"
+description = "Units, ids and geometry primitives shared by every rheoslice crate."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

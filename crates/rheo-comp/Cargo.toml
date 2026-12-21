@@ -1,0 +1,17 @@
+[package]
+name = "rheo-comp"
+description = "Closed-loop compensation: simulate, predict bead error, adjust."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+rheo-core.workspace = true
+rheo-flow.workspace = true
+rheo-motion.workspace = true
+rheo-toolpath.workspace = true
+rheo-gcode.workspace = true
+
+[lints]
+workspace = true
