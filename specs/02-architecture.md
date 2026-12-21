@@ -331,10 +331,10 @@ CI: Linux/macOS/Windows build and unit tests (PROJ-001). Conformance runs on Lin
 
 ## 11. Open architecture decisions (each to become an ADR after a short spike)
 
-- **A0. Orca tag set and versions.** Verify in Orca source which reserved tags it emits
+- **A0. Orca tag set and versions.** *Done (S-A0): see `research/orca-gcode-notes.md`.* Verify in Orca source which reserved tags it emits
   (feature type, width, height, layer change, …), and in which versions. Pin the supported
   versions, from 2.5.0 (Q-STRAT-3). No spike needed, just a source read.
-- **A1. Polygon backend** (needed now by `rheo-brick` height maps, and by the conditional pipeline). Candidates: a pure-Rust Clipper2 port, `i_overlay`, or FFI to
+- **A1. Polygon backend** *Proposed in ADR-0007: `clipper2-rust` behind `PolygonOps`.* (needed now by `rheo-brick` height maps, and by the conditional pipeline). Candidates: a pure-Rust Clipper2 port, `i_overlay`, or FFI to
   the C++ Clipper2. Criteria: robustness on Orca-style inputs, offset quality (round
   joins, arc tolerance), speed, and whether it can be built easily on Windows. Hidden
   behind `PolygonOps`, so it can be swapped later.

@@ -1,0 +1,17 @@
+[package]
+name = "polyspike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+clipper2-rust = "2.0.4"
+clipper2-rs = "0.3.2"
+clipper2 = "0.6.1"
+i_overlay = "9.4.0"
+flate2 = "1"
+
+[workspace]
+
+[profile.release]
+debug = "line-tables-only"

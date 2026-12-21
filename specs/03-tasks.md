@@ -13,7 +13,7 @@ Assumptions: the repo is hosted on GitHub (CI = GitHub Actions); Rust stable, ed
 
 ## Spikes (start immediately, in parallel with M0)
 
-### S-A0 · OrcaSlicer 2.5 G-code inventory · `todo`
+### S-A0 · OrcaSlicer 2.5 G-code inventory · `done` (2026-12-22: `specs/research/orca-gcode-notes.md`, `conformance/corpus/orca/`)
 Read OrcaSlicer 2.5.0 source (G-code writer and processor) and slice a few fixture models
 with Orca's CLI. Record in `specs/research/orca-gcode-notes.md`:
 - reserved comment tags (feature type, width, height, layer change, Z, …): exact syntax
@@ -27,7 +27,7 @@ with Orca's CLI. Record in `specs/research/orca-gcode-notes.md`:
   `conformance/corpus/orca/`.
 - **Needs:** OrcaSlicer 2.5.x installed locally.
 
-### S-A1 · Polygon backend · `todo`
+### S-A1 · Polygon backend · `done` (2026-12-22: ADR-0007, proposed)
 Compare a pure-Rust Clipper2 port, `i_overlay`, and FFI to C++ Clipper2. Criteria:
 - robustness of union/difference/offset on bead footprints from the S-A0 corpus;
 - offset quality (round joins, arc tolerance);
@@ -46,7 +46,7 @@ Write up the result as ADR-0007.
 |---|---|---|---|
 | T0.1 | Cargo workspace with crate stubs: rheo-core, -profile, -toolpath, -gcode, -intent, -motion, -flow, -comp, -cal, -brick, -travel, `rheoslice` CLI. rustfmt, clippy config, SPDX `AGPL-3.0-or-later` headers, `cargo-deny` licence policy | PROJ-001, ADR-0001 | `cargo build --workspace`, `cargo deny check` pass |
 | T0.2 | CI: fmt, clippy (`-D warnings`), tests, deny on Linux/macOS/Windows | PROJ-001 | Green on all 3 OSes |
-| T0.3 | `rheo-core` units: `Mm`, `Mm2`, `Mm3`, `MmPerS`, `MmPerS2`, `Mm3PerS`, `Seconds`, `Celsius`, `Watts`, with dimension-correct ops (e.g. `Mm3PerS / Mm2 → MmPerS`) and serde | Arch §1.3 | Unit tests; a wrong-unit op fails to compile (`trybuild` test) |
+| T0.3 | `rheo-core` units: `Mm`, `Mm2`, `Mm3`, `MmPerS`, `MmPerS2`, `Mm3PerS`, `Seconds`, `Celsius`, `Watts`, with dimension-correct ops (e.g. `Mm3PerS / Mm2 → MmPerS`) and serde | Arch §1.3 | Unit tests; wrong-unit ops fail to compile (`compile_fail` doctests, which don't depend on compiler message text) |
 | T0.4 | `rheo-core` geometry basics: integer `Point2` (nm) ↔ `f64` mm conversions; polyline length, resampling, discrete curvature (signed, windowed) | FLOW-007, Arch §4.1 | Curvature of sampled circles within 1% of 1/R for R ≥ 2 mm |
 | T0.5 | `rheo-profile` schema v1: printer (kinematics incl. `limited_corexy` limits, velocity limits, SCV, MCR, extruder: rotation distance, gear ratio, ICV, max cross-section, PA model + params, input shaper, firmware branch/commit/extensions), filament, flow profile (K_eff, n, C, a_T, melt-capacity curve, η(Q), uncertainties, provenance). TOML, `schema_version`, `inherits` | PROJ-002, FLOW-L-1, FW-003 | Round-trip tests; validation errors name the field |
 | T0.6 | `rheoslice printer import --moonraker URL`: query `configfile settings` → printer profile. Warn on unsupported/missing items. Test fixture is a **sanitised** copy of the reference config (no serial IDs, host or IP) | Arch §7 | Importing the fixture reproduces the values in `hardware.md` |
