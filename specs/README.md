@@ -14,7 +14,7 @@ spec has reached **Approved**.
 7. **Research** (`research/*.md`): findings about external systems (firmware, materials), with sources
    and a note on whether each fact was checked in source code or taken from docs.
 
-Open questions live in `questions.md`. A requirement that depends on an unanswered
+Current state and next steps: `STATUS.md`. Open questions live in `questions.md`. A requirement that depends on an unanswered
 question is tagged `[Q-n]` and cannot be approved until that question is answered.
 
 ## Status markers

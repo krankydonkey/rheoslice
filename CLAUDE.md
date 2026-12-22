@@ -5,6 +5,9 @@ brick layers.
 
 ## Working rules
 
+- When resuming, read `specs/STATUS.md` (current state, open decisions, next steps) and
+  update it at the end of a session.
+
 - Spec-driven: read `specs/README.md` first. Don't write implementation code for a
   feature whose spec isn't `Approved`.
 - When a question in `specs/questions.md` is answered, record the answer and date there,
